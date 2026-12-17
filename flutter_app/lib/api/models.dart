@@ -1,25 +1,64 @@
-/// Brightness is 0-255 on the wire and a percentage in the UI.
-int brightnessToPercent(int value) => (value.clamp(0, 255) * 100 / 255).round();
+/// Brightness is a percentage (0-100) both on the wire and in the UI: the
+/// rpi-rgb-led-matrix library, the simulator and Home Assistant all use 0-100.
+int brightnessToPercent(int value) => value.clamp(0, 100);
 
-int percentToBrightness(int percent) => (percent.clamp(0, 100) * 255 / 100).round();
+int percentToBrightness(int percent) => percent.clamp(0, 100);
 
 int _int(Object? v, [int fallback = 0]) => v is num ? v.round() : fallback;
 
 class MatrixApp {
-  const MatrixApp({required this.id, required this.name, required this.hasSettings});
+  const MatrixApp({
+    required this.id,
+    required this.name,
+    required this.hasSettings,
+    this.category = 'other',
+    this.description = '',
+    this.isScreen = false,
+    this.keywords = const [],
+  });
 
   final String id;
   final String name;
   final bool hasSettings;
 
-  factory MatrixApp.fromJson(Map<String, dynamic> json) => MatrixApp(
-        id: (json['id'] ?? '') as String,
-        name: (json['name'] ?? '') as String,
-        hasSettings: (json['hasSettings'] ?? false) as bool,
-      );
+  /// Lower-case catalogue category from the server (clocks, travel, ..., screens). Missing means 'other'.
+  final String category;
+  final String description;
+  final bool isScreen;
 
-  MatrixApp copyWith({String? id, String? name, bool? hasSettings}) =>
-      MatrixApp(id: id ?? this.id, name: name ?? this.name, hasSettings: hasSettings ?? this.hasSettings);
+  /// Search synonyms from the server ("train" for a rail app). Missing means none.
+  final List<String> keywords;
+
+  factory MatrixApp.fromJson(Map<String, dynamic> json) {
+    final isScreen = (json['isScreen'] ?? false) == true;
+    final raw = json['category'];
+    final category = raw is String && raw.trim().isNotEmpty ? raw.trim().toLowerCase() : (isScreen ? 'screens' : 'other');
+    final desc = json['description'];
+    return MatrixApp(
+      id: (json['id'] ?? '') as String,
+      name: (json['name'] ?? '') as String,
+      hasSettings: (json['hasSettings'] ?? false) as bool,
+      category: category,
+      description: desc is String ? desc : '',
+      isScreen: isScreen,
+      keywords: [
+        if (json['keywords'] is List)
+          for (final k in json['keywords'] as List)
+            if (k is String && k.trim().isNotEmpty) k.trim(),
+      ],
+    );
+  }
+
+  MatrixApp copyWith({String? id, String? name, bool? hasSettings, String? category, String? description, bool? isScreen, List<String>? keywords}) =>
+      MatrixApp(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        hasSettings: hasSettings ?? this.hasSettings,
+        category: category ?? this.category,
+        description: description ?? this.description,
+        isScreen: isScreen ?? this.isScreen,
+        keywords: keywords ?? this.keywords,
+      );
 }
 
 class AppList {

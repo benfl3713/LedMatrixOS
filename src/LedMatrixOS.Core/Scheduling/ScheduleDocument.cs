@@ -36,6 +36,14 @@ public sealed class ScheduleDocument
         }
     }
 
+    /// <summary>Converts brightness overrides saved on the old 0-255 scale (values above 100) to percent. Used for files on disk only.</summary>
+    public void MigrateLegacyBrightness()
+    {
+        foreach (var r in Rules)
+            if (r?.BrightnessOverride is > 100 and var v)
+                r.BrightnessOverride = Math.Min(100, (int)Math.Round(v * 100 / 255.0));
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
     /// <summary>
@@ -79,7 +87,7 @@ public sealed class ScheduleDocument
             if (r.StartTime != null && !TryParseTime(r.StartTime, out _)) errors.Add($"{where}.startTime must be HH:mm");
             if (r.EndTime != null && !TryParseTime(r.EndTime, out _)) errors.Add($"{where}.endTime must be HH:mm");
             if (r.DaysMask is < 1 or > 127) errors.Add($"{where}.daysMask must be between 1 and 127");
-            if (r.BrightnessOverride is < 0 or > 255) errors.Add($"{where}.brightnessOverride must be between 0 and 255");
+            if (r.BrightnessOverride is < 0 or > 100) errors.Add($"{where}.brightnessOverride must be between 0 and 100");
             if (r.Condition != null && !AttentionCondition.TryParse(r.Condition, out _, out var condError))
                 errors.Add($"{where}.condition: {condError}");
         }

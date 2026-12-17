@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'media_models.dart';
 import 'models.dart';
 import 'schedule_models.dart';
 import 'screen_models.dart';
@@ -50,6 +52,9 @@ abstract class LedApi {
   /// With a [message] posts the coloured message alert; without one, the plain flash.
   Future<Result<void>> sendAlert({String? message, String? color});
 
+  /// Controller input. [button]: up, down, left, right, a, b, start, select. [state]: down, up or press (a tap).
+  Future<Result<void>> sendInput(int player, String button, String state);
+
   Future<Result<List<ScreenSummary>>> listScreens();
   Future<Result<ScreenDefinition>> getScreen(String id);
 
@@ -57,6 +62,23 @@ abstract class LedApi {
   Future<Result<ScreenDefinition>> putScreen(ScreenDefinition screen);
   Future<Result<void>> deleteScreen(String id);
   Future<Result<ScreenSchema>> getScreenSchema();
+
+  /// Renders one frame of an unsaved screen on the device (PNG bytes) without saving or activating it. A 400 is an [ApiError] with `fieldErrors`.
+  Future<Result<Uint8List>> previewScreen(ScreenDefinition screen);
+
+  Future<Result<List<MediaItem>>> listMedia();
+  Future<Result<MediaCapabilities>> getMediaCapabilities();
+
+  /// Uploads one file (multipart field `file`, optional `name`). [onProgress] reports 0..1 as bytes are sent.
+  Future<Result<MediaItem>> uploadMedia({
+    required String filename,
+    required int length,
+    required Stream<List<int>> data,
+    String? name,
+    void Function(double progress)? onProgress,
+  });
+  Future<Result<void>> deleteMedia(String id);
+  String mediaThumbUrl(String id);
 
   Uri get previewSocketUri;
   String previewUrl({int? cacheBust});
@@ -97,6 +119,24 @@ class HttpLedApi implements LedApi {
     } catch (e) {
       return Err(ApiError(ApiErrorKind.parse, 'Unexpected response from the device: $e'));
     }
+  }
+
+  Future<Result<Uint8List>> _sendBytes(Future<http.Response> Function() request) async {
+    final http.Response response;
+    try {
+      response = await request().timeout(timeout);
+    } on TimeoutException {
+      return Err(ApiError(ApiErrorKind.timeout, 'Request timed out after ${timeout.inSeconds}s'));
+    } catch (e) {
+      return Err(ApiError(ApiErrorKind.network, 'Cannot reach the device: $e'));
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return Err(ApiError(ApiErrorKind.http, _httpMessage(response),
+          statusCode: response.statusCode,
+          errors: _validationErrors(response),
+          fieldErrors: _fieldErrors(response)));
+    }
+    return Ok(response.bodyBytes);
   }
 
   static List<String> _validationErrors(http.Response r) {
@@ -188,7 +228,7 @@ class HttpLedApi implements LedApi {
 
   @override
   Future<Result<void>> setBrightness(int value) =>
-      _send(() => _client.post(_uri('/api/settings/brightness/${value.clamp(0, 255)}')), (_) {});
+      _send(() => _client.post(_uri('/api/settings/brightness/${value.clamp(0, 100)}')), (_) {});
 
   @override
   Future<Result<void>> setPower(bool enabled) =>
@@ -277,6 +317,13 @@ class HttpLedApi implements LedApi {
     );
   }
 
+  @override
+  Future<Result<void>> sendInput(int player, String button, String state) => _send(
+        () => _client.post(_uri('/api/input'),
+            headers: _json, body: jsonEncode({'player': player, 'button': button, 'state': state})),
+        (_) {},
+      );
+
   static Map<String, int>? _rgb(String hex) {
     var s = hex.trim();
     if (s.startsWith('#')) s = s.substring(1);
@@ -312,8 +359,67 @@ class HttpLedApi implements LedApi {
       _send(() => _client.delete(_uri('/api/screens/${Uri.encodeComponent(id)}')), (_) {});
 
   @override
+  Future<Result<Uint8List>> previewScreen(ScreenDefinition screen) => _sendBytes(
+        () => _client.post(_uri('/api/screens/preview'), headers: _json, body: jsonEncode(screen.toJson())),
+      );
+
+  @override
   Future<Result<ScreenSchema>> getScreenSchema() =>
       _send(() => _client.get(_uri('/api/screens/schema')), (b) => ScreenSchema.fromJson(_map(b)));
+
+  @override
+  Future<Result<List<MediaItem>>> listMedia() => _send(
+        () => _client.get(_uri('/api/media')),
+        (b) => (jsonDecode(b) as List).map((e) => MediaItem.fromJson(e as Map<String, dynamic>)).toList(),
+      );
+
+  @override
+  Future<Result<MediaCapabilities>> getMediaCapabilities() =>
+      _send(() => _client.get(_uri('/api/media/capabilities')), (b) => MediaCapabilities.fromJson(_map(b)));
+
+  @override
+  Future<Result<MediaItem>> uploadMedia({
+    required String filename,
+    required int length,
+    required Stream<List<int>> data,
+    String? name,
+    void Function(double progress)? onProgress,
+  }) async {
+    var sent = 0;
+    final counted = data.map((chunk) {
+      sent += chunk.length;
+      if (length > 0) onProgress?.call((sent / length).clamp(0.0, 1.0));
+      return chunk;
+    });
+    final request = http.MultipartRequest('POST', _uri('/api/media'));
+    if (name != null && name.trim().isNotEmpty) request.fields['name'] = name.trim();
+    request.files.add(http.MultipartFile('file', counted, length, filename: filename));
+    // Uploads can be large; allow far longer than a normal call.
+    const uploadTimeout = Duration(minutes: 10);
+    final http.Response response;
+    try {
+      response = await http.Response.fromStream(await _client.send(request).timeout(uploadTimeout));
+    } on TimeoutException {
+      return const Err(ApiError(ApiErrorKind.timeout, 'The upload timed out'));
+    } catch (e) {
+      return Err(ApiError(ApiErrorKind.network, 'Cannot reach the device: $e'));
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return Err(ApiError(ApiErrorKind.http, _httpMessage(response), statusCode: response.statusCode));
+    }
+    try {
+      return Ok(MediaItem.fromJson(_map(response.body)));
+    } catch (e) {
+      return Err(ApiError(ApiErrorKind.parse, 'Unexpected response from the device: $e'));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteMedia(String id) =>
+      _send(() => _client.delete(_uri('/api/media/${Uri.encodeComponent(id)}')), (_) {});
+
+  @override
+  String mediaThumbUrl(String id) => '$baseUrl/api/media/${Uri.encodeComponent(id)}/thumb';
 
   @override
   Uri get previewSocketUri {

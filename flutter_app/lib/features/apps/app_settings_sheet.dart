@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models.dart';
 import '../../core/app_icons.dart';
+import '../../core/app_prefs.dart';
 import '../../core/providers.dart';
+import '../../core/tokens.dart';
 import '../../core/widgets.dart';
+import 'sheet_parts.dart';
 import 'app_settings_provider.dart';
 import 'color_picker.dart';
 import 'named_colors.dart';
@@ -14,8 +17,10 @@ import 'structured_settings.dart';
 
 /// Opens the settings of [app] in a draggable sheet. Works for active and inactive apps.
 Future<void> showAppSettingsSheet(BuildContext context, MatrixApp app) {
+  // Root navigator: the sheet must cover the bottom navigation bar, not sit behind it.
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
@@ -24,16 +29,19 @@ Future<void> showAppSettingsSheet(BuildContext context, MatrixApp app) {
       initialChildSize: 0.75,
       minChildSize: 0.4,
       maxChildSize: 0.95,
-      builder: (context, controller) => AppSettingsView(app: app, scrollController: controller),
+      builder: (context, controller) => AppSettingsView(app: app, scrollController: controller, showPreview: true),
     ),
   );
 }
 
 class AppSettingsView extends ConsumerWidget {
-  const AppSettingsView({super.key, required this.app, this.scrollController});
+  const AppSettingsView({super.key, required this.app, this.scrollController, this.showPreview = false});
 
   final MatrixApp app;
   final ScrollController? scrollController;
+
+  /// Shows the live matrix (or a "show on display" action) above the settings. Off in tests that have no preview feed.
+  final bool showPreview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,26 +50,64 @@ class AppSettingsView extends ConsumerWidget {
     final anyModified = settings.value?.any((s) => s.isModified) ?? false;
     final isActive = ref.watch(appListProvider.select((l) => l.value?.activeApp == app.id));
 
-    return ListView(
+    final pinPreview = isActive && showPreview;
+    final scheme = Theme.of(context).colorScheme;
+    return CustomScrollView(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        Row(
-          children: [
-            Icon(iconForApp(app.id), size: 32),
-            const SizedBox(width: 12),
-            Expanded(child: Text(app.name, style: Theme.of(context).textTheme.titleLarge)),
-            if (isActive)
-              const Chip(label: Text('Active'), avatar: Icon(Icons.check_circle_rounded, size: 18))
-            else
-              FilledButton.icon(
-                onPressed: () => ref.read(appListProvider.notifier).activate(app.id),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Activate'),
+      slivers: [
+        // Pinned: the title and (for the active app) a compact live preview stay put while the settings scroll.
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _PinnedHeader(
+            height: pinPreview ? 40 + 8 + SheetPreview.compactHeight + 12 : 40 + 8,
+            color: Theme.of(context).bottomSheetTheme.backgroundColor ?? scheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 40,
+                    child: Row(
+                      children: [
+                        Icon(iconForApp(app.id), size: 32, color: scheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleLarge)),
+                        if (isActive) const OnDisplayBadge(),
+                        Builder(builder: (context) {
+                          final fav = ref.watch(appPrefsProvider).isFavourite(app.id);
+                          return IconButton(
+                            key: const Key('sheet-favourite'),
+                            tooltip: fav ? 'Remove ${app.name} from favourites' : 'Add ${app.name} to favourites',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => ref.read(appPrefsProvider.notifier).toggleFavourite(app.id),
+                            icon: Icon(fav ? Icons.star_rounded : Icons.star_border_rounded, color: fav ? Brand.amber : scheme.onSurfaceVariant),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  if (pinPreview) ...[
+                    const SizedBox(height: 8),
+                    const SheetPreview(compact: true),
+                  ],
+                ],
               ),
-          ],
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          sliver: SliverList(delegate: SliverChildListDelegate(_body(context, ref, settings, status, anyModified, isActive))),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _body(BuildContext context, WidgetRef ref, AsyncValue<List<AppSetting>> settings, SaveStatus status, bool anyModified, bool isActive) {
+    return [
+      if (!isActive) ShowOnDisplayCard(app: app, withPreviewHint: showPreview),
+      const SizedBox(height: 8),
         Row(
           children: [
             Expanded(child: _SaveIndicator(status: status, onRetry: () => ref.read(appSettingsProvider(app.id).notifier).retry())),
@@ -88,9 +134,27 @@ class AppSettingsView extends ConsumerWidget {
                 )
               : _SettingsBody(app: app, list: list, errors: status.fieldErrors),
         ),
-      ],
-    );
+    ];
   }
+}
+
+class _PinnedHeader extends SliverPersistentHeaderDelegate {
+  _PinnedHeader({required this.height, required this.color, required this.child});
+
+  final double height;
+  final Color color;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => ColoredBox(color: color, child: child);
+
+  @override
+  bool shouldRebuild(_PinnedHeader old) => old.height != height || old.color != color || old.child != child;
 }
 
 extension on AppSettingsView {
@@ -344,21 +408,10 @@ class SettingTile extends StatelessWidget {
 
       case AppSettingType.select:
         final options = s.options ?? const <String>[];
-        final current = s.currentValue?.toString();
         if (options.isEmpty) return _TextSetting(setting: s, onSubmitted: onChanged);
         if (looksLikeColourSelect(options)) return ColourSelect(setting: s, options: options, onChanged: onChanged);
         if (options.length > searchableSelectThreshold) return SearchableSelect(setting: s, options: options, onChanged: onChanged);
-        return DropdownButtonFormField<String>(
-          // initialValue is only read on creation; re-key so changed options/values rebuild it.
-          key: ValueKey('${s.key}|$current|${options.join(',')}'),
-          initialValue: options.contains(current) ? current : null,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: s.name, helperText: s.description.isEmpty ? null : s.description, helperMaxLines: 6, border: const OutlineInputBorder()),
-          items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o))],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        );
+        return ChipSelect(setting: s, options: options, onChanged: onChanged);
 
       case AppSettingType.search:
       case AppSettingType.multiSearch:

@@ -63,14 +63,28 @@ builder.Services.AddSingleton<SettingOptionsRegistry>(sp =>
 {
     var registry = new SettingOptionsRegistry();
     BuiltInSettingOptions.Register(registry, sp.GetRequiredService<IHttpClientFactory>().CreateClient(), builder.Configuration);
+    registry.Register("media", "items", new MediaItemOptions(sp.GetRequiredService<LedMatrixOS.Core.Media.MediaLibrary>()));
     return registry;
 });
+// Media library (pictures, GIFs, videos): <DataDir>/media. Video needs the ffmpeg executable (Media:FfmpegPath, default "ffmpeg" on PATH).
+builder.Services.AddSingleton(_ => LedMatrixOS.Core.Media.MediaConfig.From(builder.Configuration, width, height));
+builder.Services.AddSingleton<LedMatrixOS.Core.Media.IVideoTranscoder>(sp =>
+{
+    var media = sp.GetRequiredService<LedMatrixOS.Core.Media.MediaConfig>();
+    return new LedMatrixOS.Core.Media.FfmpegVideoTranscoder(media.FfmpegPath, TimeSpan.FromSeconds(media.TranscodeTimeoutSeconds));
+});
+builder.Services.AddSingleton(sp => new LedMatrixOS.Core.Media.MediaLibrary(
+    Path.Combine(dataDir, "media"),
+    sp.GetRequiredService<LedMatrixOS.Core.Media.MediaConfig>(),
+    sp.GetRequiredService<LedMatrixOS.Core.Media.IVideoTranscoder>()));
 builder.Services.AddSingleton<LedMatrixOS.Core.Screens.ScreenStore>();
 builder.Services.AddSingleton<LedMatrixOS.Core.Screens.IScreenStore>(sp => sp.GetRequiredService<LedMatrixOS.Core.Screens.ScreenStore>());
 builder.Services.AddSingleton(sp => new LedMatrixOS.Core.Screens.ScreenCatalog(
     sp.GetRequiredService<LedMatrixOS.Core.Screens.ScreenStore>(),
     sp.GetRequiredService<AppManager>(),
     DataFile("screens.json")));
+builder.Services.AddSingleton(sp => new LedMatrixOS.Apps.Screens.ScreenPreviewRenderer(
+    builder.Configuration, sp.GetRequiredService<IHttpClientFactory>().CreateClient(), width, height));
 builder.Services.AddSingleton<AudioDataService>();
 var schedulePath = DataFile("schedule.json");
 // Services that can answer rule conditions register an IAttentionSource. They are lazy: AttentionCoordinator only lets them
@@ -113,6 +127,7 @@ builder.Services.AddSingleton<RenderEngine>(sp =>
     foreach (var (alias, target, preset) in BuiltInApps.Aliases()) apps.RegisterAlias(alias, target, preset);
     var renderEngine = new RenderEngine(device, apps, logger: sp.GetService<ILogger<RenderEngine>>());
     apps.Overlays = renderEngine.Overlays;
+    apps.Input = renderEngine.Input;
     return renderEngine;
 });
 
@@ -143,8 +158,8 @@ app.Lifetime.ApplicationStopping.Register(engine.Stop);
 // API endpoints
 app.MapGet("/api/apps", (AppManager appManager) => 
 {
-    var apps = appManager.AppInfos.Select(i => new { i.Id, i.Name, i.HasSettings, isScreen = false })
-        .Concat(appManager.Screens.Select(s => new { s.Id, s.Name, s.HasSettings, isScreen = true })).ToList();
+    var apps = appManager.AppInfos.Select(i => new { i.Id, i.Name, i.HasSettings, isScreen = false, category = i.Category.ToString().ToLowerInvariant(), description = i.Description, keywords = i.Keywords ?? [] })
+        .Concat(appManager.Screens.Select(s => new { s.Id, s.Name, s.HasSettings, isScreen = true, category = "screens", description = s.Description, keywords = Array.Empty<string>() })).ToList();
     return Results.Ok(new { apps, activeApp = appManager.ActiveAppId });
 });
 
@@ -217,7 +232,8 @@ app.MapGet("/api/settings", (IMatrixDevice device, RenderEngine eng) =>
 
 app.MapPost("/api/settings/brightness/{value}", (byte value, IMatrixDevice device) =>
 {
-    device.Brightness = value;
+    // Brightness is a percentage (0-100); the Pi library ignores anything above 100.
+    device.Brightness = Math.Min(value, (byte)100);
     return Results.Ok(new { brightness = device.Brightness });
 });
 
@@ -244,7 +260,9 @@ app.MapPost("/api/settings/transition/{name}", (string name, RenderEngine eng) =
 app.MapPreviewEndpoints();
 app.MapAudioEndpoints();
 app.MapNotificationEndpoints();
+app.MapInputEndpoints();
 app.MapOverlayEndpoints(schedulePath);
 app.MapScreenEndpoints();
+app.MapMediaEndpoints();
 
 app.Run();

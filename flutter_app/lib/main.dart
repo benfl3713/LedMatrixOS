@@ -1,9 +1,9 @@
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router.dart';
 import 'core/theme.dart';
+import 'core/theme_mode_provider.dart';
 
 void main() {
   runApp(const ProviderScope(retry: _noRetry, child: LedMatrixApp()));
@@ -17,15 +17,13 @@ class LedMatrixApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DynamicColorBuilder(
-      builder: (lightDynamic, darkDynamic) => MaterialApp.router(
-        title: 'LED Matrix',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light, dynamicScheme: lightDynamic?.harmonized()),
-        darkTheme: buildTheme(Brightness.dark, dynamicScheme: darkDynamic?.harmonized()),
-        themeMode: ThemeMode.system,
-        routerConfig: ref.watch(routerProvider),
-      ),
+    return MaterialApp.router(
+      title: 'LED Matrix',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: ref.watch(themeModeProvider),
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }

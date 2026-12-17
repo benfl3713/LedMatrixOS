@@ -1,4 +1,5 @@
 using LedMatrixOS.Core.Settings;
+using LedMatrixOS.Core.Input;
 using LedMatrixOS.Core.Overlays;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,10 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace LedMatrixOS.Core;
 
 /// <summary>Static description of a registered app, available without activating it.</summary>
-public sealed record AppInfo(string Id, string Name, bool HasSettings);
+public sealed record AppInfo(string Id, string Name, bool HasSettings, AppCategory Category = AppCategory.Other, string Description = "", string[]? Keywords = null);
 
 /// <summary>A user-created screen: an alias of a registered app with a preset, listed alongside the built-in apps.</summary>
-public sealed record ScreenInfo(string Id, string Name, string TargetId, bool HasSettings);
+public sealed record ScreenInfo(string Id, string Name, string TargetId, bool HasSettings, string Description = "");
 
 public enum SettingsStatus { Ok, NotFound, NotConfigurable }
 
@@ -45,10 +46,13 @@ public sealed class AppManager
     /// <summary>User-created screens (aliases registered with isScreen: true). Built-in aliases are never listed.</summary>
     public IEnumerable<ScreenInfo> Screens => _aliases
         .Where(a => a.Value.IsScreen && _infoById.ContainsKey(a.Value.TargetId))
-        .Select(a => new ScreenInfo(a.Key, a.Value.DisplayName ?? a.Key, a.Value.TargetId, _infoById[a.Value.TargetId].HasSettings));
+        .Select(a => new ScreenInfo(a.Key, a.Value.DisplayName ?? a.Key, a.Value.TargetId, _infoById[a.Value.TargetId].HasSettings, $"Custom screen · based on {_infoById[a.Value.TargetId].Name}"));
 
     /// <summary>Handed to apps on activation so they can raise overlays (the engine's overlay manager).</summary>
     public IOverlayService? Overlays { get; set; }
+
+    /// <summary>Handed to apps on activation so they can query held buttons (the engine's input hub).</summary>
+    public InputHub? Input { get; set; }
 
     public event EventHandler<IMatrixApp>? AppActivated;
 
@@ -70,7 +74,8 @@ public sealed class AppManager
         var id = instance.Id;
 
         _appsById[id] = app;
-        _infoById[id] = new AppInfo(id, instance.Name, instance is IConfigurableApp);
+        var meta = app.GetCustomAttributes(typeof(AppMetaAttribute), false).OfType<AppMetaAttribute>().FirstOrDefault();
+        _infoById[id] = new AppInfo(id, instance.Name, instance is IConfigurableApp, meta?.Category ?? AppCategory.Other, meta?.Description ?? "", meta?.Keywords ?? []);
     }
 
     /// <summary>
@@ -141,6 +146,7 @@ public sealed class AppManager
         // Create the new app instance first
         var nextApp = Create(next);
         if (nextApp is MatrixAppBase overlayAware) overlayAware.OverlayService = Overlays;
+        if (nextApp is MatrixAppBase inputAware && Input is not null) inputAware.Input = Input;
         ApplyPreset(nextApp, preset); // before activation so the first build already has the right shape
         
         // Raise the AppActivated event BEFORE switching, so RenderEngine can capture the old frame

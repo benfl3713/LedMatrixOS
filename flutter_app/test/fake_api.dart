@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:led_matrix_controller/api/led_api.dart';
+import 'package:led_matrix_controller/api/media_models.dart';
 import 'package:led_matrix_controller/api/models.dart';
 import 'package:led_matrix_controller/api/result.dart';
 import 'package:led_matrix_controller/api/schedule_models.dart';
@@ -16,11 +20,16 @@ class FakeApi implements LedApi {
 
   bool failActivate;
   bool failApps;
+  bool failHealth = false;
+
+  /// When set, power/brightness calls fail.
+  bool failPower = false;
+  bool failBrightness = false;
 
   /// When set, settings updates fail with this error (nothing is applied).
   ApiError? failUpdate;
   String active = 'clock';
-  int brightness = 128;
+  int brightness = 50;
   bool power = true;
   String transition = 'fade';
 
@@ -37,10 +46,10 @@ class FakeApi implements LedApi {
   /// Labels the fake reports for picked ids (falls back to the id).
   final Map<String, String> knownLabels = {};
 
-  final apps = const [
-    MatrixApp(id: 'clock', name: 'Clock', hasSettings: true),
-    MatrixApp(id: 'weather', name: 'Weather', hasSettings: true),
-    MatrixApp(id: 'fire', name: 'Fire', hasSettings: false),
+  List<MatrixApp> apps = const [
+    MatrixApp(id: 'clock', name: 'Clock', hasSettings: true, category: 'clocks', description: 'Digital, animated and flip clock styles'),
+    MatrixApp(id: 'weather', name: 'Weather', hasSettings: true, category: 'info', description: 'Current conditions and forecast'),
+    MatrixApp(id: 'fire', name: 'Fire', hasSettings: false, category: 'ambient', description: 'Flickering flames'),
   ];
 
   final settings = <AppSetting>[
@@ -107,6 +116,7 @@ class FakeApi implements LedApi {
   @override
   Future<Result<void>> setBrightness(int value) async {
     calls.add('brightness:$value');
+    if (failBrightness) return const Err(ApiError(ApiErrorKind.network, 'Cannot reach the device: boom'));
     brightness = value;
     return const Ok(null);
   }
@@ -114,6 +124,7 @@ class FakeApi implements LedApi {
   @override
   Future<Result<void>> setPower(bool enabled) async {
     calls.add('power:$enabled');
+    if (failPower) return const Err(ApiError(ApiErrorKind.network, 'Cannot reach the device: boom'));
     power = enabled;
     return const Ok(null);
   }
@@ -130,8 +141,10 @@ class FakeApi implements LedApi {
   }
 
   @override
-  Future<Result<Health>> getHealth() async => const Ok(
-      Health(status: 'ok', activeApp: 'clock', isEnabled: true, width: 256, height: 64, uptimeSeconds: 3700));
+  Future<Result<Health>> getHealth() async {
+    if (failHealth) return const Err(ApiError(ApiErrorKind.network, 'Cannot reach the device: boom'));
+    return Ok(Health(status: 'ok', activeApp: active, isEnabled: power, width: 256, height: 64, uptimeSeconds: 3700));
+  }
 
   // Schedule ---------------------------------------------------------------
 
@@ -145,7 +158,7 @@ class FakeApi implements LedApi {
     ],
     rules: [
       RuleDoc(playlistId: 'day', priority: 10, startTime: '07:00', endTime: '22:00'),
-      RuleDoc(playlistId: 'night', priority: 60, startTime: '22:00', endTime: '07:00', daysMask: 62, brightnessOverride: 51),
+      RuleDoc(playlistId: 'night', priority: 60, startTime: '22:00', endTime: '07:00', daysMask: 62, brightnessOverride: 20),
     ],
   );
 
@@ -215,6 +228,12 @@ class FakeApi implements LedApi {
   @override
   Future<Result<void>> sendBadge({required String id, int? x, int? y, int? size, String? color, bool? pulsing}) async {
     calls.add('badge:$id:$x:$y:$size:$color:$pulsing');
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<void>> sendInput(int player, String button, String state) async {
+    calls.add('input:$player:$button:$state');
     return const Ok(null);
   }
 
@@ -309,8 +328,81 @@ class FakeApi implements LedApi {
     return const Ok(null);
   }
 
+  /// Drafts the editor asked to preview.
+  final List<ScreenDefinition> previews = [];
+
+  /// Validation errors the next previewScreen returns (cleared after use).
+  List<FieldError> previewErrors = [];
+
+  /// A valid 1x1 PNG.
+  static final Uint8List tinyPng = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+  @override
+  Future<Result<Uint8List>> previewScreen(ScreenDefinition screen) async {
+    calls.add('previewScreen:${screen.id}');
+    previews.add(screen.clone());
+    if (previewErrors.isNotEmpty) {
+      final errors = previewErrors;
+      previewErrors = [];
+      return Err(ApiError(ApiErrorKind.http, 'HTTP 400: ${errors.join('; ')}',
+          statusCode: 400, errors: [for (final e in errors) e.toString()], fieldErrors: errors));
+    }
+    return Ok(tinyPng);
+  }
+
   @override
   Future<Result<ScreenSchema>> getScreenSchema() async => const Ok(screenSchema);
+
+  // Media -------------------------------------------------------------------
+
+  List<MediaItem> media = [
+    const MediaItem(id: 'cat', name: 'Cat', kind: 'image', width: 256, height: 64),
+    const MediaItem(id: 'dance', name: 'Dance', kind: 'gif', width: 128, height: 64, frames: 12, durationMs: 1200),
+  ];
+  MediaCapabilities mediaCaps = const MediaCapabilities(video: true, maxBytes: 1024 * 1024);
+
+  /// The error the next upload returns (cleared after use).
+  ApiError? uploadError;
+  final List<String> uploaded = [];
+
+  @override
+  Future<Result<List<MediaItem>>> listMedia() async => Ok(List.of(media));
+
+  @override
+  Future<Result<MediaCapabilities>> getMediaCapabilities() async => Ok(mediaCaps);
+
+  @override
+  Future<Result<MediaItem>> uploadMedia({
+    required String filename,
+    required int length,
+    required Stream<List<int>> data,
+    String? name,
+    void Function(double progress)? onProgress,
+  }) async {
+    calls.add('upload:$filename');
+    final err = uploadError;
+    if (err != null) {
+      uploadError = null;
+      return Err(err);
+    }
+    await data.drain<void>();
+    onProgress?.call(1);
+    uploaded.add(filename);
+    final item = MediaItem(id: 'new${media.length}', name: name ?? filename, kind: 'image', width: 64, height: 64);
+    media = [...media, item];
+    return Ok(item);
+  }
+
+  @override
+  Future<Result<void>> deleteMedia(String id) async {
+    calls.add('deleteMedia:$id');
+    media = [for (final m in media) if (m.id != id) m];
+    return const Ok(null);
+  }
+
+  @override
+  String mediaThumbUrl(String id) => 'http://fake/api/media/$id/thumb';
 
   @override
   Uri get previewSocketUri => Uri.parse('ws://fake/ws/preview');
@@ -319,13 +411,25 @@ class FakeApi implements LedApi {
   String previewUrl({int? cacheBust}) => 'http://fake/preview';
 }
 
+/// A device config that is already loaded (a saved address, or null for a first run) and persists through (mock) shared preferences like the real one.
+class FakeDeviceConfig extends DeviceConfigNotifier {
+  FakeDeviceConfig(this.initial);
+
+  final String? initial;
+
+  @override
+  DeviceConfig build() => DeviceConfig(loaded: true, url: initial);
+}
+
 Duration? _noRetry(int retryCount, Object error) => null;
 
 /// The whole app with the API and preview feed faked and background polling off.
-Widget testApp(FakeApi api) => ProviderScope(
+Widget testApp(FakeApi api, {bool firstRun = false}) => ProviderScope(
       retry: _noRetry,
       overrides: [
+        deviceConfigProvider.overrideWith(() => FakeDeviceConfig(firstRun ? null : 'http://fake')),
         apiProvider.overrideWithValue(api),
+        apiFactoryProvider.overrideWithValue((_) => api),
         pollIntervalProvider.overrideWithValue(null),
         previewFeedProvider.overrideWith((ref) => Stream.value(const PreviewUpdate(connected: true))),
       ],

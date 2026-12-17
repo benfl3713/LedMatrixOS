@@ -1,3 +1,4 @@
+using LedMatrixOS.Core;
 using LedMatrixOS.Apps.Visuals;
 using LedMatrixOS.Core.Settings;
 using LedMatrixOS.Graphics.UI;
@@ -8,6 +9,7 @@ namespace LedMatrixOS.Apps;
 /// Hypnotic demoscene shader: counter-rotating log-spiral vortices over a drifting plasma that warps their arms, a cyclic colour
 /// palette with a complementary hue in the gaps, glowing cores, comets that trail along the spiral, and a bloom pass.
 /// </summary>
+[AppMeta(AppCategory.Ambient, "Hypnotic rainbow spiral", "colour", "color", "hypnotic", "swirl")]
 public sealed class RainbowSpiralApp : WidgetApp
 {
     public override string Id => "rainbow-spiral";
@@ -22,7 +24,7 @@ public sealed class RainbowSpiralApp : WidgetApp
     [Setting("Style", Description = "Visual style", Options = ["Twin Vortex", "Vortex", "Plasma", "Tunnel"])]
     public string Style { get; set; } = "Twin Vortex";
 
-    [Setting("Palette", Description = "Colour palette", Options = ["Rainbow", "Neon", "Sunset", "Ocean", "Aurora"])]
+    [Setting("Palette", Description = "Colour palette", Options = ["Rainbow", "Neon", "Sunset", "Ocean", "Candy", "Aurora", "Mono"])]
     public string Palette { get; set; } = "Rainbow";
 
     [Setting("Comets", Description = "Glowing comets that trail along the spiral")]
