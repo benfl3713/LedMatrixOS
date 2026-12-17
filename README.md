@@ -1,203 +1,159 @@
 # LedMatrixOS
 
-A flexible and extensible LED matrix display system built with .NET 10, designed to run on Raspberry Pi with RGB LED matrices or in a simulated environment for development and testing.
+Software for a **256x64 RGB LED matrix** driven by a **Raspberry Pi**. It ships with 50 apps (clocks, live transport boards, weather, now-playing, generative art and gamepad games), a scheduler, overlays and a REST API. A phone app and a Home Assistant integration control it. Built with .NET 10. A simulator with a live browser preview means you can develop without the hardware.
 
-> Example Spotify app on a 256x64 RGB LED matrix <br/>
->![LedMatrixOS Demo](docs/preview.png)
+![Spotify now playing](docs/images/spotify.png)
+
+## Gallery
+
+All images below come from the golden-image tests, enlarged to look like the panel.
+
+| | |
+|---|---|
+| ![Home](docs/images/home.png) **Home**: clock with a sky that follows the sun | ![Weather](docs/images/weather.png) **Weather**: conditions plus an hourly chart |
+| ![Tube departures](docs/images/tube-departures.png) **Tube Departures**: split by platform | ![Rail departures](docs/images/rail-departures.png) **Rail Departures**: National Rail board |
+| ![Commute](docs/images/commute.png) **Commute**: when to leave for your train | ![Flip clock](docs/images/flip-clock.png) **Clock**: flip style |
+| ![Plane spotter](docs/images/plane-spotter.png) **Plane Spotter**: aircraft overhead | ![ISS tracker](docs/images/iss-tracker.png) **ISS Tracker** |
+| ![Home Assistant](docs/images/home-assistant.png) **Home Assistant** tiles with sparklines | ![Train Sim Live](docs/images/train-sim.png) **Train Sim Live**: cab display for Train Sim World |
+| ![Demoscene](docs/images/demoscene.png) **Demoscene**: plasma, tunnels, metaballs | |
 
 ## Features
 
-- 🎨 **Animated apps** - Clocks, ambient scenes, visual effects and everyday boards, all built on a widget and animation toolkit
-- 🖥️ **Simulator mode** - Develop and test apps without hardware, with a live browser preview (WebSocket)
-- 🔌 **Hardware support** - Raspberry Pi RGB LED matrices via the rpi-rgb-led-matrix library
-- 🌐 **REST API** - Control apps, brightness, settings, schedules and notifications
-- 🗓️ **Scheduler** - Playlists that rotate apps, and rules such as "weekdays 07:15-08:45: commute" or "23:00-07:00: dim"
-- 🔔 **Overlays** - Toasts, corner badges and alerts drawn over whatever is running
-- 🛡️ **Crash card** - An app that throws shows its error on the panel instead of freezing
-- 📱 **Clients** - Flutter mobile app and a Home Assistant integration
+- 🎨 **50 apps** built on a widget, animation and particle toolkit, with smooth transitions between them
+- 📱 **Phone app** (Flutter, Android/iOS): pick apps, edit settings with a live preview, set schedules, send notifications, upload media, design screens and play games with an on-screen gamepad
+- 🧩 **Custom screens**: design your own layouts as JSON (text, clocks, live data bindings) without writing code
+- 🗓️ **Scheduler**: playlists that rotate apps, and rules such as "weekdays 07:15-08:45: commute" or "23:00-07:00: dim"
+- 🔔 **Overlays**: toasts, corner badges and full-screen alerts drawn over whatever is running
+- 🎮 **Games**: Snake, Tetris, Breakout and Pong, played over a WebSocket gamepad
+- 🖼️ **Media**: show uploaded images and animated GIFs
+- 🎵 **Audio-reactive** visualisers fed by a streamed audio endpoint
+- 🏠 **Home Assistant** integration (light, select, number and sensor entities)
+- 🖥️ **Simulator** with a live WebSocket preview in the browser
+- 🛡️ **Crash card**: an app that throws shows its error on the panel instead of freezing
+- ✅ **Tested**: golden-image snapshots and zero-allocation checks for every app
 
-## Built-in Apps
+## Built-in apps
 
-| Group | Apps (id) |
+| Category | Apps (id) |
 |---|---|
-| Clocks | Clock (`clock`; `style` = Animated or Flip, with `animated-clock` and `flip-clock` as presets), Countdown Timer (`countdown-timer`) |
-| Ambient | Home (`home`), Solid Color / mood light (`solid_color`), Scrolling Text (`scrolling-text`) |
-| Visuals | Rainbow Spiral (`rainbow-spiral`), Geometric Patterns (`geometric-patterns`), Bouncing Balls (`bouncing-balls`), DVD Logo (`dvd-logo`), Matrix Rain (`matrix-rain`), Fire (`fire`), Equalizer (`equalizer`) |
-| Everyday | Weather (`weather`, Open-Meteo, no key), Commute (`commute`), Calendar (`calendar`), Home Assistant tiles (`ha-tiles`), Spotify (`spotify`, needs API config) |
-| Tube | Tube Departures (`tube-departures`), Tube Status (`tube-status`), Tube Line (`tube-line`) |
-| Transport | Bus Arrivals (`bus-arrivals`), Rail Departures (`rail-departures`), Cycle Hub (`cycle-hub`), Road Disruptions (`road-disruptions`), Journey (`journey`) |
-| Tracking & info | Plane Spotter (`plane-spotter`), ISS Tracker (`iss-tracker`), Air Quality (`air-quality`), Bin Day (`bin-day`), Morning Briefing (`morning-briefing`), Train Sim Live (`train-sim`) |
-| Custom | JSON screens (`screen`, see `/api/screens`) |
-| Dev | Widget Demo (`widget-demo`) |
+| Clocks & day | Home (`home`), Clock (`clock`: digital, animated or flip), Sky Clock (`sky-clock`), Calendar (`calendar`), Morning Briefing (`morning-briefing`), Countdown Timer (`countdown-timer`), Pomodoro (`pomodoro`), Bin Day (`bin-day`) |
+| Travel | Commute (`commute`), Tube Departures (`tube-departures`), Tube Status (`tube-status`), Tube Line (`tube-line`), Bus Arrivals (`bus-arrivals`), Rail Departures (`rail-departures`), Journey Planner (`journey`), Cycle Hub (`cycle-hub`), Road Disruptions (`road-disruptions`), Plane Spotter (`plane-spotter`) |
+| Info | Weather (`weather`), Air Quality (`air-quality`), Tides (`tides`), ISS Tracker (`iss-tracker`), Stocks (`stocks`), RSS Ticker (`rss-ticker`), Home Assistant (`ha-tiles`), Spotify (`spotify`), Scrolling Text (`scrolling-text`), QR Code (`qr`, also Wi-Fi join codes) |
+| Ambient | Demoscene (`demoscene`), Alive (`alive`: boids, falling sand, reaction-diffusion, Lenia), Aquarium (`aquarium`), Pet (`pet`), Life (`life`), Fire (`fire`), Matrix Rain (`matrix-rain`), Rainbow Spiral (`rainbow-spiral`), Geometric Patterns (`geometric-patterns`), Bouncing Balls (`bouncing-balls`), DVD Logo (`dvd-logo`), Equalizer (`equalizer`), Party Mode (`party`), Solid Color (`solid_color`) |
+| Games | Snake (`snake`), Tetris (`tetris`), Breakout (`breakout`), Pong (`pong`), Train Sim Live (`train-sim`) |
+| Media | Media Player (`media`) |
+| Developer | Custom screens (`screen:<id>`), Widget Demo (`widget-demo`), Input Test (`input-test`) |
 
-Apps with settings expose them through `GET /api/apps/{id}/settings`.
+`GET /api/apps` lists every app with its category, description and search keywords. Apps with settings expose them through `GET /api/apps/{id}/settings`.
 
-### Train Sim Live
+### Config keys
 
-`train-sim` shows live Train Sim World telemetry (speed against the limit, next signal, next limit change, next stop with dwell countdown, power/brake, loco and the game clock) from the tsw-companion bridge, which runs on the gaming PC:
-
-1. On the gaming PC run `npm start` in `tsw-companion` and allow Node.js through Windows Firewall (private networks) so the Pi can reach port 31280.
-2. In the app's settings set **Bridge Address** to the PC's `IP:31280` (for example `192.168.1.20:31280`), or put it in config as `TrainSim:BridgeAddress`. Empty falls back to `localhost:31280`.
-3. Pick **Units** (mph with yards/miles, or km/h with metres/kilometres). The app connects over a WebSocket (`ws://<address>/ws`) while it is on screen, reconnects with backoff if the bridge goes away, and shows calm status cards for bridge offline, waiting for the game, no train and no API key.
-
-### Config keys used by the everyday apps
+Settings you change from the phone app are stored per app. Data sources, locations and secrets come from configuration:
 
 | Key | Used by |
 |---|---|
-| `Weather:Location` | Weather, Commute (place name or `lat,lon`) |
-| `TrainSim:BridgeAddress` | Train Sim Live (`host:port` of the tsw-companion bridge, default `localhost:31280`) |
-| `TFL:AppKey`, `Commute:StationId`, `Commute:WalkMinutes`, `TubeDeparturesApp:StationId` | Tube apps, Commute |
+| `Weather:Location`, `Weather:Units` | Weather, Home, Commute, Sky Clock (place name or `lat,lon`; Open-Meteo, no key needed) |
+| `TFL:AppKey` | All TfL apps (Tube, Bus, Journey, Cycle Hub, Road Disruptions) |
+| `Commute:StationId`, `Commute:WalkMinutes` | Commute |
+| `TubeDeparturesApp:StationId`, `TubeLineApp:LineId` | Tube apps |
+| `BusArrivals:StopIds`, `CycleHub:DockIds`, `Journey:From`, `Journey:To` | Bus, Cycle Hub, Journey |
 | `Calendar:IcsUrl` | Calendar (an `.ics` feed; `webcal://` works) |
 | `HomeAssistant:BaseUrl`, `HomeAssistant:Token`, `HomeAssistant:Entities` | Home Assistant tiles (long-lived access token) |
+| `Spotify:ClientId`, `Spotify:ClientSecret` | Spotify |
+| `PlaneSpotter:Latitude/Longitude`, `IssTracker:Latitude/Longitude` | Plane Spotter, ISS Tracker |
+| `AirQuality:Location`, `Tides:Location`, `Rss:Feeds`, `BinDay:Bins` | Air Quality, Tides, RSS Ticker, Bin Day |
+| `TrainSim:BridgeAddress` | Train Sim Live (`host:port` of the tsw-companion bridge, default `localhost:31280`) |
 | `Display:Width`, `Display:Height` | Display size (default 256x64) |
+| `DataDir` | Where app settings, screens and the schedule are stored |
 
-Put secrets in `appsettings.local.json`, which is not committed.
+Put secrets in `appsettings.local.json`, which is not committed. Private URLs and tokens are config only, so they can never be read back through the API.
 
-## Architecture
+### Train Sim Live
 
-- **LedMatrixOS** - ASP.NET Core host: DI, device selection, REST endpoints, `ScheduleRunner`, WebSocket preview
-- **LedMatrixOS.Core** - Engine with no hardware or app specifics: `RenderEngine`, `FrameBuffer`, `AppManager`, `FrameContext`, animation (`Easing`, `Tween`, `Timeline`), transitions, `Poll<T>` data, attribute settings, `Scheduling/` (playlists and rules), `Overlays/`, `CrashGuard`, `FrameBroadcaster`
-- **LedMatrixOS.Graphics** - Canvas helpers, fonts and text, the widget layer (`Node`, `Stack`, `Dock`, `Label`, `ListView`, `Pager`, `RollingNumber`, `WidgetApp`), particles and post-effects
-- **LedMatrixOS.Apps** - The built-in apps (register new ones in `Apps.cs`)
-- **LedMatrixOS.Hardware.RpiLedMatrix** - Raspberry Pi adapter (bindings to librgbmatrix.so)
-- **LedMatrixOS.Hardware.Simulator** - Simulated display for development
-- **tests/LedMatrixOS.Tests** - Unit and snapshot (golden PNG) tests
-- **flutter_app/**, **homeassistant/** - Clients of the REST API
+`train-sim` shows live Train Sim World telemetry (speed against the limit, next signal, next limit change, next stop with dwell countdown, power/brake, loco and game clock) from the tsw-companion bridge running on the gaming PC:
 
-## Requirements
+1. On the gaming PC run `npm start` in `tsw-companion` and allow Node.js through Windows Firewall (private networks) so the Pi can reach port 31280.
+2. Set the app's **Bridge Address** to the PC's `IP:31280`, or put it in config as `TrainSim:BridgeAddress`.
+3. Pick **Units**. The app connects over a WebSocket while it is on screen and reconnects with backoff if the bridge goes away.
 
-### For Simulator Mode
-- .NET 10.0 SDK or runtime
-- Any platform (Windows, Linux, macOS)
+## Getting started
 
-### For Hardware Mode (Raspberry Pi)
-- Raspberry Pi (tested on Pi 3/4)
-- .NET 10.0 runtime (ARM)
-- RGB LED Matrix panels
-- [rpi-rgb-led-matrix library](https://github.com/hzeller/rpi-rgb-led-matrix) installed
-- Root privileges (for GPIO access)
+### Requirements
 
-## Installation
+- **Simulator:** .NET 10 SDK on Windows, Linux or macOS
+- **Hardware:** Raspberry Pi (tested on Pi 3/4), .NET 10 runtime (ARM), RGB LED panels (4 chained 64x64 P5 panels by default), the [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) library, and root for GPIO
 
-### 1. Clone the Repository
+### Run the simulator
 
 ```bash
 git clone https://github.com/benfl3713/LedMatrixOS.git
-cd LedMatrixOS
-```
-
-### 2. Build the Project
-
-```bash
-dotnet build
-```
-
-### 3. Configure Settings
-
-Edit `src/LedMatrixOS/appsettings.json` to configure your matrix:
-
-```json
-{
-    "Urls": "http://*:5005",
-    "Matrix": {
-        "Rows": 64,
-        "Cols": 64,
-        "HardwareMapping": "adafruit-hat-pwm",
-        "GpioSlowdown": 4,
-        "ChainLength": 4,
-        "PwmBits": 7,
-        "ShowRefreshRate": true
-    }
-}
-```
-
-For simulator mode, add `appsettings.Development.json`:
-
-```json
-{
-    "Matrix": {
-        "UseSimulator": true
-    }
-}
-```
-
-## Usage
-
-### Running in Simulator Mode (Development)
-
-```bash
-cd src/LedMatrixOS
+cd LedMatrixOS/src/LedMatrixOS
 dotnet run --environment Development
 ```
 
-Then open your browser to `http://localhost:5005` to see the web preview interface.
+Open `http://localhost:5005` for the live preview. `appsettings.Development.json` already sets `Matrix:UseSimulator`.
 
-### Running on Raspberry Pi (Hardware)
+### Run on a Raspberry Pi
 
 ```bash
 cd src/LedMatrixOS
 sudo dotnet run --environment Production
 ```
 
-> **Note:** Root privileges are required for GPIO access on Raspberry Pi.
+Panel wiring lives in the `Matrix` section of `appsettings.json`:
 
-## Web API
+| Setting | Description | Default |
+|---|---|---|
+| `Rows` / `Cols` | Pixels per panel | 64 / 64 |
+| `ChainLength` | Number of chained panels | 4 |
+| `HardwareMapping` | Hardware mapping type | `adafruit-hat-pwm` |
+| `GpioSlowdown` | GPIO slowdown factor (1-4) | 4 |
+| `PwmBits` | PWM bits (1-11, lower = faster) | 7 |
+| `ShowRefreshRate` | Print the refresh rate to the console | false |
 
-The application exposes a RESTful API for control:
+`Display:Width`/`Display:Height` set the logical canvas; the `Matrix` values only describe the physical panels.
 
-### App Management
+### Phone app
 
-- `POST /api/apps/{id}` - Activate an app by ID
-  ```bash
-  curl -X POST http://localhost:5005/api/apps/animated-clock
-  ```
+The Flutter app is in [`flutter_app/`](flutter_app/README.md). Point it at the Pi's address (for example `192.168.1.50:5005`) or let it scan your network.
 
-### Settings
+## REST API
 
-- `GET /api/settings` - Get current settings (width, height, brightness)
-  ```bash
-  curl http://localhost:5005/api/settings
-  ```
+| Area | Endpoints |
+|---|---|
+| Apps | `GET /api/apps`, `POST /api/apps/{id}`, `GET`/`POST /api/apps/{id}/settings`, `GET /api/apps/{id}/settings/{key}/options` |
+| Display | `GET /api/settings`, `POST /api/settings/brightness/{0-100}`, `POST /api/settings/power/{true\|false}`, `GET /api/transitions`, `POST /api/settings/transition/{name}` |
+| Schedule | `GET`/`PUT /api/schedule`, `GET /api/schedule/status`, `POST /api/schedule/reload` |
+| Overlays | `POST /api/overlays/toast`, `POST /api/overlays/badge`, `GET /api/overlays`, `DELETE /api/overlays/{id}`, `DELETE /api/overlays` |
+| Notifications | `POST /api/notifications/message` (full-screen alert), `POST /api/notifications` (red flash) |
+| Screens | `GET /api/screens`, `GET`/`PUT`/`DELETE /api/screens/{id}`, `GET /api/screens/schema`, `POST /api/screens/preview` |
+| Media | `GET`/`POST /api/media`, `GET /api/media/capabilities`, `GET /api/media/{id}/thumb`, `DELETE /api/media/{id}` |
+| Input | `POST /api/input`, `GET /ws/input` (WebSocket gamepad) |
+| Audio | `POST /api/audio/stream`, `GET /api/audio/status` |
+| Preview | `GET /ws/preview` (binary frames: `[width u16 LE][height u16 LE][RGB bytes]`), `GET /preview` (PNG, simulator only) |
+| Health | `GET /api/health` |
 
-- `POST /api/settings/brightness/{value}` - Set brightness (0-100)
-  ```bash
-  curl -X POST http://localhost:5005/api/settings/brightness/50
-  ```
+Examples:
 
-### Overlays and notifications
+```bash
+curl -X POST http://localhost:5005/api/apps/weather
+curl -X POST http://localhost:5005/api/settings/brightness/50
+curl -X POST http://localhost:5005/api/overlays/toast -H "Content-Type: application/json" \
+     -d '{"message":"Dinner","seconds":4}'
+```
 
-- `POST /api/overlays/toast` - banner over the running app: `{"message":"Dinner","seconds":4,"color":"#000000","background":"#ffffff"}`
-- `POST /api/overlays/badge` - corner indicator until dismissed: `{"id":"door","color":"#ff3c3c","pulsing":true}`
-- `DELETE /api/overlays/{id}` and `DELETE /api/overlays` - dismiss one / all
-- `POST /api/notifications/message` - full-screen alert, scrolls if long: `{"message":"Washing done","color":{"r":255,"g":160,"b":0}}`
-- `POST /api/notifications` - red flash for 5 seconds
+The `*.http` files in `src/LedMatrixOS/` have more samples.
 
 ### Schedule
 
-- `POST /api/schedule/reload` - re-read `schedule.json` from the app directory
-- `GET /api/schedule` - what the schedule currently selects
+`schedule.json` holds `playlists` (apps with durations and optional per-entry `settings`) and `rules` (time window, `daysMask` where Sun=1, Mon=2, ... Sat=64, optional `brightnessOverride` and `priority`). Times are local. See `src/LedMatrixOS/schedule.example.json`, or edit it from the phone app. A manual app switch sticks until the playlist next rotates.
 
-`schedule.json` holds `playlists` (apps with durations, optional per-entry `settings`) and `rules` (time window, `daysMask` where Sun=1, Mon=2, ... Sat=64, optional `brightnessOverride`, `priority`). Times are local. See `src/LedMatrixOS/schedule.example.json`. A manual app switch sticks until the playlist next rotates.
-
-### Health
-
-- `GET /api/health` - status, active app, display size, uptime
-
-### Preview
-
-- `GET /ws/preview` - WebSocket of binary frames: `[width u16 LE][height u16 LE][RGB bytes]`, up to 30 fps, only when the picture changed
-- `GET /preview` - Get current display as PNG (simulator mode only)
-  ```bash
-  curl http://localhost:5005/preview -o preview.png
-  ```
-
-## Creating Custom Apps
-
-### Widget apps (recommended)
+## Writing an app
 
 Describe a tree of widgets once; the framework lays it out, animates and draws it. Settings come from attributes and data from `Poll`:
 
 ```csharp
+[AppMeta(AppCategory.Info, "Says hello", "greeting")]
 public class HelloApp : WidgetApp
 {
     public override string Id => "hello";
@@ -217,177 +173,62 @@ public class HelloApp : WidgetApp
 }
 ```
 
-Use `Time` and the frame context rather than `DateTime.Now`, so tests can drive the clock. Look at `CommuteApp` or `HomeAssistantTilesApp` for complete examples with polled data, and `tests/LedMatrixOS.Tests/CommuteAppTests.cs` for golden-image and allocation tests. Steady-state rendering should allocate nothing (cache `TextRun`s; rebuild strings only when data changes).
+Then register it in `BuiltInApps.GetAll()` in `src/LedMatrixOS.Apps/Apps.cs`.
 
-### App Lifecycle
+A few rules keep the display smooth:
 
-Apps can override these methods for lifecycle management:
+- Use `Time` and the frame context, never `DateTime.Now`, so tests can drive the clock.
+- Steady-state rendering must not allocate: cache `TextRun`s and rebuild strings only when data changes.
+- Add a test with golden images and an allocation check. `CommuteApp` and `tests/LedMatrixOS.Tests/CommuteAppTests.cs` are a good template.
 
-- `OnActivatedAsync()` - Called when app becomes active (initialize resources)
-- `Update()` - Called every frame to update state (`WidgetApp` handles this and `Render()` for you)
-- `OnDeactivatedAsync()` - Called when app is deactivated (cleanup resources)
+## Project layout
 
-### Background Tasks
-
-For apps that need background work (like fetching data):
-
-```csharp
-public override Task OnActivatedAsync((int height, int width) dimensions, CancellationToken cancellationToken)
-{
-    // Start a background task
-    RunInBackground(async (ct) =>
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            // Fetch data, etc.
-            await Task.Delay(TimeSpan.FromMinutes(5), ct);
-        }
-    });
-
-    return base.OnActivatedAsync(dimensions, cancellationToken);
-}
 ```
-
-### Register Your App
-
-Add your app to `BuiltInApps.GetAll()` in `src/LedMatrixOS.Apps/Apps.cs`:
-
-```csharp
-public static IEnumerable<Type> GetAll()
-{
-    yield return typeof(MyCustomApp);
-    // ... other apps
-}
+src/
+  LedMatrixOS/                     ASP.NET Core host: DI, device selection, REST endpoints, schedule runner, web preview
+  LedMatrixOS.Core/                Render engine, transitions, animation, scheduling, overlays, screens schema, crash guard
+  LedMatrixOS.Graphics/            Fonts and text, widget layer, particles, effects
+  LedMatrixOS.Apps/                The built-in apps
+  LedMatrixOS.Hardware.RpiLedMatrix/  Raspberry Pi backend (librgbmatrix bindings)
+  LedMatrixOS.Hardware.Simulator/  Simulated device
+tests/LedMatrixOS.Tests/           Unit, golden-image and allocation tests
+flutter_app/                       Phone app
+homeassistant/                     Home Assistant custom integration
+docs/                              Roadmaps and README images
 ```
-
-## Configuration
-
-### Matrix Hardware Settings
-
-Configure in `appsettings.json`:
-
-| Setting | Description | Default |
-|---------|-------------|---------|
-| `Rows` | Number of rows per panel | 64 |
-| `Cols` | Number of columns per panel | 64 |
-| `HardwareMapping` | Hardware mapping type | adafruit-hat-pwm |
-| `GpioSlowdown` | GPIO slowdown factor (1-4) | 4 |
-| `ChainLength` | Number of chained panels | 4 |
-| `PwmBits` | PWM bits (1-11, lower = faster) | 7 |
-| `ShowRefreshRate` | Show refresh rate on console | true |
-
-### Environment Variables
-
-- `Matrix:UseSimulator` - Set to `true` for simulator mode
-- `Urls` - HTTP endpoint URL (default: `http://*:5005`)
 
 ## Development
 
-### Project Structure
-
-```
-LedMatrixOS/
-├── src/
-│   ├── LedMatrixOS/              # Main web application
-│   │   ├── Program.cs            # Entry point
-│   │   ├── appsettings.json      # Configuration
-│   │   └── wwwroot/
-│   │       └── index.html        # Web preview UI
-│   ├── LedMatrixOS.Core/         # Engine, scheduling, overlays, animation
-│   ├── LedMatrixOS.Graphics/     # Canvas, fonts, widget layer, particles
-│   ├── LedMatrixOS.Apps/         # Built-in apps
-│   ├── LedMatrixOS.Hardware.RpiLedMatrix/  # Pi hardware
-│   └── LedMatrixOS.Hardware.Simulator/     # Simulator
-├── tests/LedMatrixOS.Tests/      # Unit and golden-image tests
-├── flutter_app/                  # Mobile client
-├── homeassistant/                # Home Assistant integration
-├── LedMatrixOS.sln               # Solution file
-└── Directory.Build.props         # Common build settings
-```
-
-### Building
-
 ```bash
-# Build entire solution
 dotnet build
-
-# Build specific project
-dotnet build src/LedMatrixOS/LedMatrixOS.csproj
-
-# Build for release
-dotnet build -c Release
+dotnet test
 ```
 
-### Testing
-
-Run the automated tests (including golden-image snapshots) with `dotnet test`. If a visual change is intended, review the images and regenerate with `UPDATE_SNAPSHOTS=1 dotnet test`; set `LED_PREVIEW_DIR` to also write enlarged PNGs you can look at.
-
-The simulator mode is perfect for trying apps without hardware:
-
-1. Set `Matrix:UseSimulator` to `true` in configuration
-2. Run the application
-3. Open `http://localhost:5005` in your browser
-4. Use the web UI to switch between apps and adjust settings
+Golden-image tests compare against `tests/LedMatrixOS.Tests/Snapshots`. When a visual change is intended, review the images and regenerate with `UPDATE_SNAPSHOTS=1 dotnet test`; set `LED_PREVIEW_DIR` to also write enlarged previews.
 
 ## Troubleshooting
 
-### "librgbmatrix.so not found" error
+**`librgbmatrix.so` not found:** install the rpi-rgb-led-matrix library (`sudo apt-get install librgbmatrix-dev`).
 
-Make sure the rpi-rgb-led-matrix library is installed and accessible:
+**Permission denied on the Pi:** the matrix needs root, so run with `sudo`.
 
-```bash
-sudo apt-get update
-sudo apt-get install librgbmatrix-dev
-```
-
-### Permission denied on Raspberry Pi
-
-LED matrix control requires root privileges:
+**Settings, screens or schedule won't save:** the LED library drops root to the `daemon` user once the matrix starts, so files next to the binary can fail to write. Start with `--led-no-drop-privs`, or point `DataDir` at a directory that user can write:
 
 ```bash
-sudo dotnet run
+sudo mkdir -p /var/lib/ledmatrixos && sudo chown daemon:daemon /var/lib/ledmatrixos
+# then set DataDir=/var/lib/ledmatrixos
 ```
 
-### Settings, screens or schedule won't save
+Existing files next to the binary are copied over on first start.
 
-The LED library drops root privileges (to the `daemon` user) once the matrix is initialised, so files written next to the binary can fail. Either start the app with `--led-no-drop-privs`, or set `DataDir` (config or environment variable) to a directory that user can write, e.g. `sudo mkdir -p /var/lib/ledmatrixos && sudo chown daemon:daemon /var/lib/ledmatrixos` and `DataDir=/var/lib/ledmatrixos`. `app-settings.json`, `screens.json` and `schedule.json` are stored there, and existing copies next to the binary are copied over on first start.
-
-### Flickering or artifacts on display
-
-Try adjusting these settings in `appsettings.json`:
-- Increase `GpioSlowdown` (values 1-4)
-- Decrease `PwmBits` for faster refresh
-- Check power supply (LED matrices need significant power)
-
-### Simulator not showing preview
-
-Make sure you're running in Development mode:
-
-```bash
-dotnet run --environment Development
-```
+**Flickering:** raise `GpioSlowdown`, lower `PwmBits`, and check the power supply (LED panels draw a lot of current).
 
 ## Contributing
 
-Contributions are welcome! To contribute:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-app`)
-3. Commit your changes (`git commit -m 'Add amazing app'`)
-4. Push to the branch (`git push origin feature/amazing-app`)
-5. Open a Pull Request
-
-## License
-
-This project is provided as-is for educational and personal use.
+Contributions are welcome. Work on a branch and open a pull request against `main`.
 
 ## Acknowledgments
 
-- Built with [.NET 10](https://dotnet.microsoft.com/)
-- Uses [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) for graphics
-- Hardware support via [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) by Henner Zeller
-- Inspired by the LED matrix community
-
-## Support
-
-For issues, questions, or suggestions, please open an issue on GitHub.
+- [.NET 10](https://dotnet.microsoft.com/) and [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp)
+- [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) by Henner Zeller
+- [Open-Meteo](https://open-meteo.com/) and [TfL Unified API](https://api.tfl.gov.uk/) for data
